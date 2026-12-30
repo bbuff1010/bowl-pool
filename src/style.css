@@ -167,3 +167,4 @@ nav,.strip{--card:#0c1a36;--ink:#f1f6ff;--mute:#a3b7dc;--line:#1c3058;--gold:#ff
 .next{margin-top:8px;padding:7px 0 0;border-radius:0;background:none;border-top:1px solid #ffffff1f;font-size:13.5px;gap:8px}.next .lg{width:22px;height:22px;padding:2px}.next .lbl{display:inline;font-size:13.5px;margin-right:5px}
 .mark{width:46px;height:46px;border-radius:11px;box-shadow:0 0 0 1px #ffffff1f,0 0 16px #ffb52a33}
 @media(max-width:759px){.seg.grow button{flex:1 1 auto;padding:0 6px}}
+.np{white-space:nowrap;flex:none}.tb .np{font-size:11px;letter-spacing:-.1px;line-height:16px}.tk{flex-basis:142px}.tk.live{flex-basis:156px}
