@@ -1,0 +1,14 @@
+<!DOCTYPE html><meta charset=utf-8><title>Feed check</title><pre id=o>running</pre><script>
+const U={
+henry:'https://ncaa-api.henrygd.me/scoreboard/football/fbs/2026/P/all-conf',
+henry_plain:'https://ncaa-api.henrygd.me/scoreboard/football/fbs/2026/P',
+ncaa_data:'https://data.ncaa.com/casablanca/scoreboard/football/fbs/2026/P/scoreboard.json',
+ncaa_day:'https://data.ncaa.com/casablanca/scoreboard/football/fbs/2026/12/30/scoreboard.json',
+espn_header:'https://site.web.api.espn.com/apis/v2/scoreboard/header?sport=football&league=college-football',
+espn_core:'https://sports.core.api.espn.com/v2/sports/football/leagues/college-football/events?dates=20261230',
+sportsdb:'https://www.thesportsdb.com/api/v1/json/3/eventsday.php?d=2026-12-29&l=NCAA%20Division%20I%20Football',
+fox:'https://api.foxsports.com/bifrost/v1/cfb/scoreboard/main?apikey=none',
+cbs:'https://www.cbssports.com/college-football/scoreboard/',
+yahoo:'https://api-secure.sports.yahoo.com/v1/editorial/s/scoreboard?leagues=ncaaf&date=2026-12-29&region=US&lang=en-US&tz=America%2FNew_York&v=2'};
+(async()=>{let t='';for(const k in U){let s;try{const r=await fetch(U[k],{credentials:'omit',referrerPolicy:'no-referrer'});const b=await r.text();s=r.status+' len '+b.length+' '+b.slice(0,260)}catch(e){s='BLOCKED '+e.message}t+=k+': '+s+'\n\n';o.textContent=t}o.textContent=t+'DONE'})()
+</script>
