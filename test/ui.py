@@ -55,7 +55,7 @@ with sync_playwright() as pw:
     p=ctx(b,390,844,True); p.clock.install(time=datetime(2026,12,30,18,5,tzinfo=timezone.utc)); p.goto(URL); p.clock.run_for(2000); p.wait_for_selector('.tk.live')
     p.wait_for_function("document.querySelector('#feed').innerText.includes('Scores current')")
     ok('all remaining games matched to ESPN', '17 of 17' in p.evaluate("document.querySelector('#match').textContent"))
-    ok('leaders are confirmed, not projected', p.locator('.pod .num').first.inner_text()=='27')
+    ok('leaders are confirmed, not projected', p.locator('.lb tbody tr').first.locator('td').nth(2).inner_text().strip()=='27' and p.locator('.lb tbody tr').count()==15 and p.locator('.pod').count()==0)
     ok('live odds requested for the live game',any('live=401874427' in u for u in oc)); ok('live line shown','Live line AUB −6.5' in p.inner_text('.g.live')); ok('live odds drive the model',p.evaluate("BOOK.line.g27.src")=='live')
     ok('odds add up',p.evaluate("Math.abs(OUT.win.reduce((a,b)=>a+b,0)-1)<1e-9"))
     p.click('text=If live scores hold'); ok('projection uses live leader', 'Projected' in p.inner_text('#view'))
@@ -64,7 +64,7 @@ with sync_playwright() as pw:
     calls.clear(); [ (p.clock.run_for(5000),p.wait_for_timeout(60)) for _ in range(13)]; ok(f'polls about every 30 s while live ({len(calls)} in 65 s)', len(calls)==2)
     # overtime final without any page reload
     G['g27'].update(s='final',as_=30,hs=31,d='Final/OT'); p.clock.run_for(31000); p.wait_for_timeout(400)
-    ok('overtime final updates standings with no reload', p.evaluate("State.winners.g27")=='AUBU' and p.locator('.pod .num').first.inner_text()=='28')
+    ok('overtime final updates standings with no reload', p.evaluate("State.winners.g27")=='AUBU' and p.locator('.lb tbody tr').first.locator('td').nth(2).inner_text().strip()=='28')
     ok('final confirmed by both sources', p.evaluate("State.recs.g27.checked")==True)
     ok('What if stays separate', p.evaluate("UI.wi={g28:'PAST'};wiWinners().g28=='PAST' && !State.winners.g28"))
     # disagreement
@@ -74,7 +74,7 @@ with sync_playwright() as pw:
     # outage
     down.update(espn=True); G['q4'].update(s='live',as_=7,hs=3,d='2:00 - 1st'); NOW[0]=datetime(2026,12,31,1,0,tzinfo=timezone.utc); p.clock.set_system_time(NOW[0]); p.evaluate("Feed.ncaaTry=0;refresh()"); p.wait_for_timeout(500)
     ok('ESPN outage: backup named', 'backup' in p.inner_text('#feed')); ok('backup feed shows the live game', p.evaluate("State.recs.q4.status")=='live')
-    down.update(ncaa=True); p.evaluate("Feed.ncaaTry=0;Feed.ncaaOk=0;refresh()"); p.wait_for_timeout(500); ok('both down: says so, keeps results', 'interrupted' in p.inner_text('#feed') and p.locator('.pod .num').first.inner_text() in('28','29'))
+    down.update(ncaa=True); p.evaluate("Feed.ncaaTry=0;Feed.ncaaOk=0;refresh()"); p.wait_for_timeout(500); ok('both down: says so, keeps results', 'interrupted' in p.inner_text('#feed') and p.locator('.lb tbody tr').first.locator('td').nth(2).inner_text().strip() in('28','29'))
     p.reload(); p.clock.run_for(1500); p.wait_for_timeout(400); ok('cached results survive a reload during an outage', p.evaluate("State.winners.g28")=='UKEN')
     down.update(espn=False,ncaa=False); p.evaluate("refresh(true)"); p.wait_for_timeout(500); ok('recovers', 'current' in p.inner_text('#feed'))
     ok('no script errors',not p.errs) or print(p.errs)
