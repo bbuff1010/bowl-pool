@@ -159,3 +159,11 @@ nav,.strip{--card:#0c1a36;--ink:#f1f6ff;--mute:#a3b7dc;--line:#1c3058;--gold:#ff
 @media(min-width:760px){header.top h1{font-size:20px}nav button{font-size:14.5px}}
 @media(max-width:759px){.podium .pod{padding:7px 7px}.podium .pod .nm{font-size:12.5px!important;font-stretch:76%!important}.mx .nmc{width:144px;min-width:144px;max-width:144px}.mr{width:28px}.mx .nmb{width:calc(100% - 28px)}}
 .strip .tk .tr>.pk{font:500 12.5px/1 Archivo,system-ui,sans-serif!important;color:var(--mute)}.strip .tk .tr>.sc{font-weight:700!important;padding-right:7px}.tk.live{flex-basis:152px}.tk.live .tr{grid-template-columns:20px 1fr auto 26px}.tk.live .tr>.pk{border-left:1px solid var(--line);padding:3px 0}
+
+/* your entry: compact, navy fading lighter to the right */
+.you,.hero{background:linear-gradient(90deg,#071530 0%,#0b1f47 55%,#17407f 100%);border-color:#1d3a6e}
+.you{padding:9px 13px 10px;margin-bottom:12px}.you h2{font-size:16px!important}.you .lk{font-size:13.5px;min-height:28px}.you p{font-size:14px;margin:1px 0 8px}
+.you-n{margin-top:3px}.you-n b{font-size:18px;line-height:1.2;letter-spacing:-.2px}.you-n span:not(.mute){font-size:12px;line-height:1.2}
+.next{margin-top:8px;padding:7px 0 0;border-radius:0;background:none;border-top:1px solid #ffffff1f;font-size:13.5px;gap:8px}.next .lg{width:22px;height:22px;padding:2px}.next .lbl{display:inline;font-size:13.5px;margin-right:5px}
+.mark{width:46px;height:46px;border-radius:11px;box-shadow:0 0 0 1px #ffffff1f,0 0 16px #ffb52a33}
+@media(max-width:759px){.seg.grow button{flex:1 1 auto;padding:0 6px}}
