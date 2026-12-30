@@ -52,7 +52,7 @@ URL='http://pool.test/'
 with sync_playwright() as pw:
     b=pw.chromium.launch()
     G['g27'].update(s='live',as_=17,hs=14,d='8:12 - 3rd')
-    p=ctx(b,390,844,True); p.clock.install(time=datetime(2026,12,30,18,5,tzinfo=timezone.utc)); p.goto(URL); p.clock.run_for(2000); p.wait_for_selector('.pill.live')
+    p=ctx(b,390,844,True); p.clock.install(time=datetime(2026,12,30,18,5,tzinfo=timezone.utc)); p.goto(URL); p.clock.run_for(2000); p.wait_for_selector('.tk.live')
     p.wait_for_function("document.querySelector('#feed').innerText.includes('Scores current')")
     ok('all remaining games matched to ESPN', '17 of 17' in p.evaluate("document.querySelector('#match').textContent"))
     ok('leaders are confirmed, not projected', p.locator('.pod .num').first.inner_text()=='27')

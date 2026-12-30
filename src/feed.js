@@ -62,5 +62,5 @@ function feedHealth(now = Date.now()) {
   const limit = isActive(now) ? 3 * MIN : 25 * MIN;
   if (Feed.espnErr) return Feed.ncaaErr || Feed.ncaaOk < now - 25 * MIN ? {k: 'bad', text: 'Score feed interrupted. Showing the last verified results.'} : {k: 'warn', text: 'ESPN interrupted. Using NCAA.com as backup.'};
   if (now - ok > limit) return {k: 'warn', text: 'Scores may be delayed.'};
-  return {k: '', text: isActive(now) ? 'Scores current, checking every 30 seconds' : 'Scores current'};
+  return {k: '', text: 'Scores current'};
 }
