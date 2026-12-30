@@ -478,9 +478,9 @@ function projected(recs, winners) {
 }
 
 // Live data: ESPN's scoreboard is primary, NCAA.com is the cross-check and backup.
-// NCAA.com does not allow direct reads from a web page, so .github/workflows/ncaa.yml saves a copy every few minutes.
+// NCAA.com does not allow direct reads from a web page, so netlify/functions/ncaa.mjs fetches it for us.
 const ESPN_URL = d => `https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?dates=${d}&groups=80&limit=100`;
-const NCAA_URL = 'https://raw.githubusercontent.com/bbuff1010/bowl-pool/data/ncaa.json';
+const NCAA_URL = '/api/ncaa';
 const CACHE = 'bowlpool14.v1', MIN = 60e3, HOUR = 60 * MIN;
 const etDay = ms => new Intl.DateTimeFormat('en-CA', {timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'}).format(ms); // 2026-12-30
 const store = {get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }};
@@ -530,7 +530,7 @@ function feedHealth(now = Date.now()) {
   const ok = Math.max(Feed.espnOk, Feed.espnErr ? Feed.ncaaOk : 0);
   if (!ok) return {k: Feed.espnErr ? 'bad' : 'warn', text: Feed.espnErr ? 'Live scores unavailable. Showing results saved Dec 30.' : 'Connecting to live scores…'};
   const limit = isActive(now) ? 3 * MIN : 25 * MIN;
-  if (Feed.espnErr) return Feed.ncaaErr || Feed.ncaaOk < now - 25 * MIN ? {k: 'bad', text: 'Score feed interrupted. Showing the last verified results.'} : {k: 'warn', text: 'ESPN interrupted. Using NCAA.com as backup, a few minutes behind.'};
+  if (Feed.espnErr) return Feed.ncaaErr || Feed.ncaaOk < now - 25 * MIN ? {k: 'bad', text: 'Score feed interrupted. Showing the last verified results.'} : {k: 'warn', text: 'ESPN interrupted. Using NCAA.com as backup.'};
   if (now - ok > limit) return {k: 'warn', text: 'Scores may be delayed.'};
   return {k: '', text: isActive(now) ? 'Scores current, checking every 30 seconds' : 'Scores current'};
 }

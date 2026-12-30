@@ -40,9 +40,9 @@ def ok(name,c):
     print(('ok   ' if c else 'FAIL ')+name); n+=not c
 def ctx(b,w,h,mobile,dark=False):
     c=b.new_context(viewport=dict(width=w,height=h),is_mobile=mobile,has_touch=mobile,device_scale_factor=2 if mobile else 1,color_scheme='dark' if dark else 'light')
-    c.route('**/site.api.espn.com/**',espn); c.route('**/raw.githubusercontent.com/**',ncaa); c.route(re.compile('fonts|espncdn'),lambda r:r.abort())
+    c.route('**/site.api.espn.com/**',espn); c.route('http://pool.test/',lambda r:r.fulfill(body=open('index.html').read(),content_type='text/html')); c.route('**/api/ncaa',ncaa); c.route(re.compile('fonts|espncdn'),lambda r:r.abort())
     p=c.new_page(); p.errs=[]; p.on('pageerror',lambda e:p.errs.append(str(e))); return p
-URL='file:///home/claude/bowl-pool/index.html'
+URL='http://pool.test/'
 with sync_playwright() as pw:
     b=pw.chromium.launch()
     G['g27'].update(s='live',as_=17,hs=14,d='8:12 - 3rd')
