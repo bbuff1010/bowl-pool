@@ -34,13 +34,19 @@ def ncaa(route):
         o={**g,**N.get(k,{})}; f=o['s']=='final'
         out.append(dict(game=dict(away=dict(score=str(o['as_']),names=dict(seo=T[g['a']][1]),winner=f and o['as_']>o['hs']),home=dict(score=str(o['hs']),names=dict(seo=T[g['h']][1]),winner=f and o['hs']>o['as_']),gameState=o['s'],finalMessage='FINAL' if f else '',currentPeriod='4th',contestClock='4:10',network='',startTimeEpoch=str(int(datetime.fromisoformat(g['t']+'-05:00').timestamp())))))
     route.fulfill(json=dict(games=out,fetched=int(NOW[0].timestamp()*1000)),headers={'access-control-allow-origin':'*'})
+oc=[]
+def odds(route):
+    oc.append(route.request.url)
+    if down['espn']: return route.fulfill(status=502,json={})
+    live='401874427' in route.request.url
+    route.fulfill(json=dict(fetched=int(NOW[0].timestamp()*1000),title={'61':-105,'87':330,'2390':920,'251':940,'154':1850,'254':2200,'2294':2200,'252':4500},reach={'61':-230,'87':-102,'2390':260,'251':405,'254':520,'2294':530,'154':690,'252':1225},lines={'401874427':dict(pre=-14,ou=52.5,spread=-6.5,mlH=-266,mlA=193)} if live else {}))
 n=0
 def ok(name,c):
     global n
     print(('ok   ' if c else 'FAIL ')+name); n+=not c
 def ctx(b,w,h,mobile,dark=False):
     c=b.new_context(viewport=dict(width=w,height=h),is_mobile=mobile,has_touch=mobile,device_scale_factor=2 if mobile else 1,color_scheme='dark' if dark else 'light')
-    c.route('**/site.api.espn.com/**',espn); c.route('http://pool.test/',lambda r:r.fulfill(body=open('index.html').read(),content_type='text/html')); c.route('**/api/ncaa',ncaa); c.route(re.compile('fonts|espncdn'),lambda r:r.abort())
+    c.route('**/site.api.espn.com/**',espn); c.route('http://pool.test/',lambda r:r.fulfill(body=open('index.html').read(),content_type='text/html')); c.route('**/api/ncaa',ncaa); c.route('**/api/odds*',odds); c.route(re.compile(r'pool\.test/.*\.(png|webmanifest)'),lambda r:r.fulfill(path=r.request.url.split('/')[-1])); c.route(re.compile('fonts|espncdn'),lambda r:r.abort())
     p=c.new_page(); p.errs=[]; p.on('pageerror',lambda e:p.errs.append(str(e))); return p
 URL='http://pool.test/'
 with sync_playwright() as pw:
@@ -50,6 +56,8 @@ with sync_playwright() as pw:
     p.wait_for_function("document.querySelector('#feed').innerText.includes('Scores current')")
     ok('all remaining games matched to ESPN', '17 of 17' in p.evaluate("document.querySelector('#match').textContent"))
     ok('leaders are confirmed, not projected', p.locator('.pod .num').first.inner_text()=='27')
+    ok('live odds requested for the live game',any('live=401874427' in u for u in oc)); ok('live line shown','Live line AUB −6.5' in p.inner_text('.g.live')); ok('live odds drive the model',p.evaluate("BOOK.line.g27.src")=='live')
+    ok('odds add up',p.evaluate("Math.abs(OUT.win.reduce((a,b)=>a+b,0)-1)<1e-9"))
     p.click('text=If live scores hold'); ok('projection uses live leader', 'Projected' in p.inner_text('#view'))
     top=p.evaluate("standings(PROJ.winners).filter(r=>r.name=='Brandino38')[0].pts"); ok('projected point goes to Louisville pickers', top==22)
     p.click('text=Confirmed'); p.screenshot(path='/tmp/s1.png')
@@ -85,7 +93,8 @@ with sync_playwright() as pw:
     G['g27'].update(s='live',as_=17,hs=14,d='8:12 - 3rd')
     for tag,w,h,m,d in [('m',390,844,True,False),('md',390,844,True,True),('d',1280,900,False,False),('t',820,1100,True,False)]:
         p=ctx(b,w,h,m,d); p.clock.install(time=datetime(2026,12,30,18,5,tzinfo=timezone.utc)); p.goto(URL); p.clock.run_for(1500); p.wait_for_timeout(300)
-        p.evaluate("UI.me='BrianStacyBuffone'")
+        p.evaluate("UI.theme='%s';setTheme();UI.me='BrianStacyBuffone'"%('dark' if d or tag=='t' else 'light'))
+        if tag=='md': p.evaluate("UI.me='';go('overview')"); p.screenshot(path='/tmp/md-first.png'); p.evaluate("UI.me='BrianStacyBuffone'")
         for v in ['overview','leaderboard','picks','scores','impact','whatif','player']:
             p.evaluate(f"go('{v}','BrianStacyBuffone')" if v=='player' else f"go('{v}')"); p.wait_for_timeout(80)
             o=p.evaluate("document.documentElement.scrollWidth-innerWidth"); 

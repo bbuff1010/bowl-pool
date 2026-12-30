@@ -66,78 +66,84 @@ function standings(winners, titleTotal = null) {
 }
 const rankLabel = r => (r.tied ? 'T' : '') + r.rank;
 
-// Plays out every possible combination of the undecided games (at most 2^17).
-// win[i]: share of combinations in which entry i finishes first, each game a coin flip, ties split evenly.
-// alive[i]: entry i can still finish first or tied for first. cond[game][team]: the same shares given that result.
-function outlook(winners, titleTotal = null) {
+// Plays out every possible combination of the undecided games (at most 2^17), each weighted by how likely it is.
+// book.chance(g, a, h): chance that a beats h. book.total: expected points in the title game, which settles ties.
+// win[i] / top3[i]: chance entry i finishes first / in the top three. alive[i]: first (or tied on points) is still possible.
+// cond / condTop [game][team]: the same chances given that result.
+const COIN = {chance: () => .5, total: 52};
+function outlook(winners, titleTotal = null, book = COIN) {
   const n = ENTRIES.length;
   const base = ENTRIES.map(e => tally(e, winners).pts);
   const openPick = GAMES.filter(g => g.kind === 'pickem' && !winners[g.id]);
   const openPo = GAMES.filter(g => g.kind === 'playoff' && !winners[g.id]); // in bracket order
-  // pick'em block
   const kp = openPick.length, NP = 1 << kp;
-  const P = new Uint8Array(NP * n);
+  const P = new Uint8Array(NP * n), wt = new Float64Array(NP).fill(1), pa = openPick.map(g => book.chance(g, g.away, g.home));
   for (let m = 0; m < NP; m++) for (let k = 0; k < kp; k++) {
-    const g = openPick[k], w = m >> k & 1 ? g.home : g.away;
+    const g = openPick[k], home = m >> k & 1, w = home ? g.home : g.away; wt[m] *= home ? 1 - pa[k] : pa[k];
     for (let i = 0; i < n; i++) if (ENTRIES[i].picks[g.id] === w) P[m * n + i] += g.pts;
   }
-  // playoff block
   const branches = [];
-  (function walk(k, w, add) {
-    if (k === openPo.length) { branches.push({w: {...w}, add: add.slice()}); return; }
-    const g = openPo[k];
-    for (const c of teamsOf(g, w)) {
+  (function walk(k, w, add, p) {
+    if (k === openPo.length) { branches.push({w: {...w}, add: add.slice(), p}); return; }
+    const g = openPo[k], [a, h] = teamsOf(g, w), q = a && h ? book.chance(g, a, h) : 1;
+    for (const c of [a, h]) {
       const a2 = add.slice();
       for (let i = 0; i < n; i++) if (ENTRIES[i].picks[g.id] === c) a2[i] += g.pts;
-      w[g.id] = c; walk(k + 1, w, a2); delete w[g.id];
+      w[g.id] = c; walk(k + 1, w, a2, p * (c === a ? q : 1 - q)); delete w[g.id];
     }
-  })(0, {...winners}, new Array(n).fill(0));
+  })(0, {...winners}, new Array(n).fill(0), 1);
+  // tiebreaker: how likely each title-game total is
+  const totals = [];
+  if (titleTotal != null) totals.push([titleTotal, 1]);
+  else { let s = 0; for (let t = 3; t <= 130; t++) { const v = Math.exp(-(((t - book.total) / 16) ** 2) / 2); totals.push([t, v]); s += v; } totals.forEach(x => x[1] /= s); }
+  const memo = new Map();
+  function split(mask, slots) { // shares of first place (slots 0), or chance of being among the closest `slots`
+    const key = mask * 4 + slots; let r = memo.get(key); if (r) return r;
+    const ids = []; for (let i = 0; i < n; i++) if (mask >> i & 1) ids.push(i);
+    const v = new Float64Array(ids.length);
+    for (const [t, pr] of totals) {
+      const d = ids.map(i => Math.abs(ENTRIES[i].tb - t));
+      if (!slots) { const b = Math.min(...d), c = d.filter(x => x === b).length; d.forEach((x, k) => { if (x === b) v[k] += pr / c; }); }
+      else d.forEach((x, k) => { let closer = 0; for (const y of d) if (y < x) closer++; if (closer < slots) v[k] += pr; });
+    }
+    memo.set(key, r = {ids, v}); return r;
+  }
   const total = NP * branches.length;
-  const win = new Float64Array(n), best = new Uint8Array(n).fill(99), worst = new Uint8Array(n);
-  const cw = {}, cn = {};
-  for (const g of [...openPick, ...openPo]) { cw[g.id] = {}; cn[g.id] = {}; }
-  const pickAgg = openPick.map(() => [new Float64Array(n), new Float64Array(n)]);
-  const pts = new Int16Array(n), hist = new Uint8Array(128);
-  const over = titleTotal != null && !openPo.length;
+  const win = new Float64Array(n), top3 = new Float64Array(n), alive = new Array(n).fill(false), best = new Uint8Array(n).fill(99), worst = new Uint8Array(n);
+  const agg = () => [new Float64Array(n), new Float64Array(n)], pickW = openPick.map(agg), pickT = openPick.map(agg);
+  const poW = {}, poT = {}, poP = {}; for (const g of openPo) { poW[g.id] = {}; poT[g.id] = {}; poP[g.id] = {}; }
+  const at = new Int32Array(128), pts = new Uint8Array(n), rk = new Uint8Array(128);
   for (const br of branches) {
-    const bw = new Float64Array(n);
+    const bw = new Float64Array(n), bt = new Float64Array(n);
+    const give = (arr, side, i, m, x) => { arr[i] += x; for (let k = 0; k < kp; k++) side[k][m >> k & 1][i] += x * br.p; };
     for (let m = 0; m < NP; m++) {
-      let top = -1, cnt = 0;
-      hist.fill(0);
-      for (let i = 0; i < n; i++) {
-        const v = base[i] + br.add[i] + P[m * n + i];
-        pts[i] = v; hist[v]++;
-        if (v > top) { top = v; cnt = 1; } else if (v === top) cnt++;
-      }
+      const w = wt[m]; let top = 0; at.fill(0);
+      for (let i = 0; i < n; i++) { const v = base[i] + br.add[i] + P[m * n + i]; pts[i] = v; at[v] |= 1 << i; if (v > top) top = v; }
       let above = 0;
-      for (let v = top; v >= 0; v--) if (hist[v]) { const c = hist[v]; hist[v] = above + 1; above += c; }
-      let champs = null;
-      if (over && cnt > 1) { // title game already played: the tiebreaker is known
-        let bd = 1e9; for (let i = 0; i < n; i++) if (pts[i] === top) bd = Math.min(bd, Math.abs(ENTRIES[i].tb - titleTotal));
-        champs = new Set(); for (let i = 0; i < n; i++) if (pts[i] === top && Math.abs(ENTRIES[i].tb - titleTotal) === bd) champs.add(i);
-        cnt = champs.size;
-      }
-      for (let i = 0; i < n; i++) {
-        const r = hist[pts[i]];
-        if (r < best[i]) best[i] = r;
-        if (r > worst[i]) worst[i] = r;
-        if (pts[i] === top && (!champs || champs.has(i))) {
-          const s = 1 / cnt; bw[i] += s;
-          for (let k = 0; k < kp; k++) pickAgg[k][m >> k & 1][i] += s;
+      for (let v = top; v >= 0; v--) { let b = at[v]; if (!b) continue;
+        rk[v] = above + 1; let c = 0; for (let x = b; x; x &= x - 1) c++;
+        if (!above) {
+          if (c === 1) { const i = 31 - Math.clz32(b); give(bw, pickW, i, m, w); alive[i] = true; }
+          else { const s = split(b, 0); s.ids.forEach((i, k) => { alive[i] = true; if (s.v[k]) give(bw, pickW, i, m, w * s.v[k]); }); }
         }
+        if (above < 3) {
+          if (above + c <= 3) { for (let i = 0; i < n; i++) if (b >> i & 1) give(bt, pickT, i, m, w); }
+          else { const s = split(b, 3 - above); s.ids.forEach((i, k) => { if (s.v[k]) give(bt, pickT, i, m, w * s.v[k]); }); }
+        }
+        above += c;
       }
+      for (let i = 0; i < n; i++) { const r = rk[pts[i]]; if (r < best[i]) best[i] = r; if (r > worst[i]) worst[i] = r; }
     }
-    for (let i = 0; i < n; i++) win[i] += bw[i];
+    for (let i = 0; i < n; i++) { win[i] += bw[i] * br.p; top3[i] += bt[i] * br.p; }
     for (const g of openPo) {
-      const c = br.w[g.id];
-      (cw[g.id][c] ||= new Float64Array(n)); cn[g.id][c] = (cn[g.id][c] || 0) + NP;
-      for (let i = 0; i < n; i++) cw[g.id][c][i] += bw[i];
+      const c = br.w[g.id]; (poW[g.id][c] ||= new Float64Array(n)); (poT[g.id][c] ||= new Float64Array(n)); poP[g.id][c] = (poP[g.id][c] || 0) + br.p;
+      for (let i = 0; i < n; i++) { poW[g.id][c][i] += bw[i] * br.p; poT[g.id][c][i] += bt[i] * br.p; }
     }
   }
-  const cond = {};
-  openPick.forEach((g, k) => { cond[g.id] = {[g.away]: Array.from(pickAgg[k][0], v => v / (total / 2)), [g.home]: Array.from(pickAgg[k][1], v => v / (total / 2))}; });
-  for (const g of openPo) { cond[g.id] = {}; for (const c in cw[g.id]) cond[g.id][c] = Array.from(cw[g.id][c], v => v / cn[g.id][c]); }
-  return {total, win: Array.from(win, v => v / total), alive: Array.from(win, v => v > 0), best: [...best], worst: [...worst], cond};
+  const cond = {}, condTop = {}, per = (arr, d) => Array.from(arr, v => d ? v / d : 0);
+  openPick.forEach((g, k) => { for (const [o, x] of [[cond, pickW], [condTop, pickT]]) o[g.id] = {[g.away]: per(x[k][0], pa[k]), [g.home]: per(x[k][1], 1 - pa[k])}; });
+  for (const g of openPo) { cond[g.id] = {}; condTop[g.id] = {}; for (const c in poW[g.id]) { cond[g.id][c] = per(poW[g.id][c], poP[g.id][c]); condTop[g.id][c] = per(poT[g.id][c], poP[g.id][c]); } }
+  return {total, win: [...win], top3: [...top3], alive, best: [...best], worst: [...worst], cond, condTop, champ: poP.f || {}};
 }
 
 // ---- Score feeds: turn each provider's format into one shape ----
@@ -174,6 +180,7 @@ function parseEspn(json) {
     else if (ty.state === 'in') status = 'live';
     else if (ty.state === 'post') status = 'live'; // ended but not yet marked complete: wait for the official flag
     const r = {src: 'espn', status, a, h, as: +A.score || 0, hs: +H.score || 0, t: Date.parse(c.date || ev.date), detail: ty.shortDetail || '', clock: st.displayClock || '', period: st.period || 0, tv: c.broadcast || '', eid: String(ev.id)};
+    const o = (c.odds || []).find(x => x && Number.isFinite(x.spread)); if (o) r.line = {s: o.spread, ou: Number.isFinite(o.overUnder) ? o.overUnder : null};
     if (c.timeValid === false) r.timeTbd = true;
     if (status === 'final') r.w = pickWinner(r, A.winner, H.winner);
     out.recs[g.id] = r;
