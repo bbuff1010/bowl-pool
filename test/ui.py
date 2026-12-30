@@ -13,6 +13,7 @@ G['q1']['a']='UTEX';G['q2']['a']='BYU';G['q3']['a']='UIA';G['q4']['a']='UMIA'
 for g in G.values():
     if str(g['e']) in B: g.update(s='final',as_=B[str(g['e'])][0],hs=B[str(g['e'])][1],d='Final')
 N={}  # ncaa overrides
+NOW=[datetime(2026,12,30,18,5,tzinfo=timezone.utc)]
 down={'espn':False,'ncaa':False};calls=[]
 def iso(t): return datetime.fromisoformat(t+'-05:00').astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%MZ')
 def espn(route):
@@ -32,16 +33,16 @@ def ncaa(route):
         if not g['a'] or not g['h']: continue
         o={**g,**N.get(k,{})}; f=o['s']=='final'
         out.append(dict(game=dict(away=dict(score=str(o['as_']),names=dict(seo=T[g['a']][1]),winner=f and o['as_']>o['hs']),home=dict(score=str(o['hs']),names=dict(seo=T[g['h']][1]),winner=f and o['hs']>o['as_']),gameState=o['s'],finalMessage='FINAL' if f else '',currentPeriod='4th',contestClock='4:10',network='',startTimeEpoch=str(int(datetime.fromisoformat(g['t']+'-05:00').timestamp())))))
-    route.fulfill(json=dict(games=out),headers={'access-control-allow-origin':'*'})
+    route.fulfill(json=dict(games=out,fetched=int(NOW[0].timestamp()*1000)),headers={'access-control-allow-origin':'*'})
 n=0
 def ok(name,c):
     global n
     print(('ok   ' if c else 'FAIL ')+name); n+=not c
 def ctx(b,w,h,mobile,dark=False):
     c=b.new_context(viewport=dict(width=w,height=h),is_mobile=mobile,has_touch=mobile,device_scale_factor=2 if mobile else 1,color_scheme='dark' if dark else 'light')
-    c.route('**/site.api.espn.com/**',espn); c.route('**/ncaa-api.henrygd.me/**',ncaa); c.route(re.compile('fonts|espncdn'),lambda r:r.abort())
+    c.route('**/site.api.espn.com/**',espn); c.route('**/raw.githubusercontent.com/**',ncaa); c.route(re.compile('fonts|espncdn'),lambda r:r.abort())
     p=c.new_page(); p.errs=[]; p.on('pageerror',lambda e:p.errs.append(str(e))); return p
-URL='file:///home/claude/pool/dist/index.html'
+URL='file:///home/claude/bowl-pool/index.html'
 with sync_playwright() as pw:
     b=pw.chromium.launch()
     G['g27'].update(s='live',as_=17,hs=14,d='8:12 - 3rd')
@@ -59,13 +60,13 @@ with sync_playwright() as pw:
     ok('final confirmed by both sources', p.evaluate("State.recs.g27.checked")==True)
     ok('What if stays separate', p.evaluate("UI.wi={g28:'PAST'};wiWinners().g28=='PAST' && !State.winners.g28"))
     # disagreement
-    G['g28'].update(s='final',as_=20,hs=24,d='Final'); N['g28']=dict(s='final',as_=27,hs=24); p.clock.set_system_time(datetime(2026,12,30,23,20,tzinfo=timezone.utc)); p.evaluate("refresh()"); p.wait_for_timeout(500)
+    G['g28'].update(s='final',as_=20,hs=24,d='Final'); N['g28']=dict(s='final',as_=27,hs=24); NOW[0]=datetime(2026,12,30,23,20,tzinfo=timezone.utc); p.clock.set_system_time(NOW[0]); p.evaluate("refresh()"); p.wait_for_timeout(500)
     ok('disagreement held back with a notice', p.evaluate("!State.winners.g28") and p.locator('.alert').count()==1)
-    N.clear(); p.evaluate("Feed.ncaaOk=0;refresh(true)"); p.wait_for_timeout(500); ok('clears once sources agree', p.evaluate("State.winners.g28")=='UKEN' and p.locator('.alert').count()==0)
+    N.clear(); p.evaluate("Feed.ncaaTry=0;refresh(true)"); p.wait_for_timeout(500); ok('clears once sources agree', p.evaluate("State.winners.g28")=='UKEN' and p.locator('.alert').count()==0)
     # outage
-    down.update(espn=True); G['q4'].update(s='live',as_=7,hs=3,d='2:00 - 1st'); p.clock.set_system_time(datetime(2026,12,31,1,0,tzinfo=timezone.utc)); p.evaluate("Feed.ncaaOk=0;refresh()"); p.wait_for_timeout(500)
+    down.update(espn=True); G['q4'].update(s='live',as_=7,hs=3,d='2:00 - 1st'); NOW[0]=datetime(2026,12,31,1,0,tzinfo=timezone.utc); p.clock.set_system_time(NOW[0]); p.evaluate("Feed.ncaaTry=0;refresh()"); p.wait_for_timeout(500)
     ok('ESPN outage: backup named', 'backup' in p.inner_text('#feed')); ok('backup feed shows the live game', p.evaluate("State.recs.q4.status")=='live')
-    down.update(ncaa=True); p.evaluate("Feed.ncaaOk=Date.now()-1e7;refresh()"); p.wait_for_timeout(500); ok('both down: says so, keeps results', 'interrupted' in p.inner_text('#feed') and p.locator('.pod .num').first.inner_text() in('28','29'))
+    down.update(ncaa=True); p.evaluate("Feed.ncaaTry=0;Feed.ncaaOk=0;refresh()"); p.wait_for_timeout(500); ok('both down: says so, keeps results', 'interrupted' in p.inner_text('#feed') and p.locator('.pod .num').first.inner_text() in('28','29'))
     p.reload(); p.clock.run_for(1500); p.wait_for_timeout(400); ok('cached results survive a reload during an outage', p.evaluate("State.winners.g28")=='UKEN')
     down.update(espn=False,ncaa=False); p.evaluate("refresh(true)"); p.wait_for_timeout(500); ok('recovers', 'current' in p.inner_text('#feed'))
     ok('no script errors',not p.errs) or print(p.errs)
@@ -73,7 +74,7 @@ with sync_playwright() as pw:
     for k,g in G.items():
         if k[0]=='g' and g['s']!='final': g.update(s='final',as_=10,hs=20,d='Final')
     for k,a,h in [('q1','UTEX','WFU'),('q2','BYU','UGA'),('q3','UIA','NODA'),('q4','UMIA','UU'),('s1','WFU','UGA'),('s2','UU','NODA'),('f','UGA','NODA')]: G[k].update(s='final',a=a,h=h,as_=20,hs=30,d='Final')
-    G['f'].update(as_=30,hs=16); p.clock.set_system_time(datetime(2027,1,26,5,0,tzinfo=timezone.utc)); p.evaluate("refresh(true)"); p.wait_for_timeout(700)
+    G['f'].update(as_=30,hs=16); NOW[0]=datetime(2027,1,26,5,0,tzinfo=timezone.utc); p.clock.set_system_time(NOW[0]); p.evaluate("refresh(true)"); p.wait_for_timeout(700)
     ok('champion crowned with tiebreaker', p.evaluate("State.winners.f=='UGA' && State.titleTotal==46 && ROWS[0].rank==1"))
     for v in ['overview','leaderboard','picks','scores','impact','whatif']: p.evaluate(f"go('{v}')")
     p.evaluate("go('player','MikeM')"); ok('season-over views render',not p.errs) or print(p.errs)

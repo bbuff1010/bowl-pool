@@ -1,10 +1,11 @@
-// Live data: ESPN's scoreboard is primary, NCAA.com (through a public mirror) is the cross-check and backup.
+// Live data: ESPN's scoreboard is primary, NCAA.com is the cross-check and backup.
+// NCAA.com does not allow direct reads from a web page, so .github/workflows/ncaa.yml saves a copy every few minutes.
 const ESPN_URL = d => `https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?dates=${d}&groups=80&limit=100`;
-const NCAA_URL = 'https://ncaa-api.henrygd.me/scoreboard/football/fbs/2026/P/all-conf';
+const NCAA_URL = 'https://raw.githubusercontent.com/bbuff1010/bowl-pool/data/ncaa.json';
 const CACHE = 'bowlpool14.v1', MIN = 60e3, HOUR = 60 * MIN;
 const etDay = ms => new Intl.DateTimeFormat('en-CA', {timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'}).format(ms); // 2026-12-30
 const store = {get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }};
-const Feed = {espn: {}, ncaa: {}, espnOk: 0, ncaaOk: 0, espnErr: 0, ncaaErr: 0, lastFull: 0, problems: [], busy: false, timer: 0, onchange() {}, matched: {}};
+const Feed = {espn: {}, ncaa: {}, espnOk: 0, ncaaOk: 0, espnErr: 0, ncaaErr: 0, ncaaTry: 0, lastFull: 0, problems: [], busy: false, timer: 0, onchange() {}, matched: {}};
 { const c = store.get(CACHE); if (c && c.espn) { Feed.espn = c.espn; Feed.ncaa = c.ncaa || {}; Feed.espnOk = c.espnOk || 0; Feed.ncaaOk = c.ncaaOk || 0; for (const k in Feed.espn) Feed.espn[k].stale = true; for (const k in Feed.ncaa) Feed.ncaa[k].stale = true; } }
 async function getJson(url) {
   const ac = new AbortController(), to = setTimeout(() => ac.abort(), 15000);
@@ -30,8 +31,9 @@ async function refresh(full) {
   else { Feed.espnErr++; res.forEach((r, i) => { if (r.status === 'rejected') for (const g of GAMES) if (Feed.espn[g.id] && etDay(kick(g)).replaceAll('-', '') === [...days][i]) Feed.espn[g.id].stale = true; }); }
   // the cross-check runs when something needs confirming, when ESPN is down, or every 10 minutes
   const need = Feed.espnErr || GAMES.some(g => { const r = Feed.espn[g.id], n = Feed.ncaa[g.id]; return r && r.status === 'final' && !(n && n.status === 'final') && Date.now() - r.t < 24 * HOUR; });
-  if (full || (need && Date.now() - Feed.ncaaOk > 45e3) || Date.now() - Feed.ncaaOk > 10 * MIN) {
-    try { const p = parseNcaa(await getJson(NCAA_URL)); Object.assign(Feed.ncaa, p.recs); Feed.ncaaOk = Date.now(); Feed.ncaaErr = 0; } catch { Feed.ncaaErr++; for (const k in Feed.ncaa) Feed.ncaa[k].stale = true; }
+  if (full || (need && Date.now() - Feed.ncaaTry > 60e3) || Date.now() - Feed.ncaaTry > 10 * MIN) {
+    Feed.ncaaTry = Date.now();
+    try { const j = await getJson(NCAA_URL), p = parseNcaa(j); Object.assign(Feed.ncaa, p.recs); Feed.ncaaOk = +j.fetched || 0; Feed.ncaaErr = 0; } catch { Feed.ncaaErr++; for (const k in Feed.ncaa) Feed.ncaa[k].stale = true; }
   }
   store.set(CACHE, {espn: Feed.espn, ncaa: Feed.ncaa, espnOk: Feed.espnOk, ncaaOk: Feed.ncaaOk});
   Feed.busy = false; Feed.onchange(); schedule();
@@ -49,7 +51,7 @@ function feedHealth(now = Date.now()) {
   const ok = Math.max(Feed.espnOk, Feed.espnErr ? Feed.ncaaOk : 0);
   if (!ok) return {k: Feed.espnErr ? 'bad' : 'warn', text: Feed.espnErr ? 'Live scores unavailable. Showing results saved Dec 30.' : 'Connecting to live scores…'};
   const limit = isActive(now) ? 3 * MIN : 25 * MIN;
-  if (Feed.espnErr) return Feed.ncaaErr || Feed.ncaaOk < now - limit ? {k: 'bad', text: 'Score feed interrupted. Showing the last verified results.'} : {k: 'warn', text: 'ESPN interrupted. Using NCAA.com as backup.'};
+  if (Feed.espnErr) return Feed.ncaaErr || Feed.ncaaOk < now - 25 * MIN ? {k: 'bad', text: 'Score feed interrupted. Showing the last verified results.'} : {k: 'warn', text: 'ESPN interrupted. Using NCAA.com as backup, a few minutes behind.'};
   if (now - ok > limit) return {k: 'warn', text: 'Scores may be delayed.'};
   return {k: '', text: isActive(now) ? 'Scores current, checking every 30 seconds' : 'Scores current'};
 }

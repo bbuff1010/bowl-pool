@@ -1,0 +1,24 @@
+name: NCAA score check
+# Saves NCAA.com's bowl scores to the `data` branch so the site can cross-check ESPN.
+on:
+  schedule: [{cron: '*/5 * * 1,12 *'}]
+  workflow_dispatch:
+  push: {branches: [main], paths: ['.github/workflows/ncaa.yml']}
+permissions: {contents: write}
+concurrency: {group: ncaa, cancel-in-progress: false}
+jobs:
+  fetch:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch and save
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          set -euo pipefail
+          if [ "$(date -u +%Y%m%d)" -ge 20270128 ] && [ "$(date -u +%Y%m%d)" -lt 20271201 ]; then echo "Season over"; exit 0; fi
+          curl -fsS --retry 3 --max-time 30 https://ncaa-api.henrygd.me/scoreboard/football/fbs/2026/P/all-conf -o raw.json
+          jq -ce --argjson t "$(date +%s)" 'if (.games|length) < 20 then error("too few games") else {fetched: ($t*1000), games: .games} end' raw.json > ncaa.json
+          mkdir out && cd out && git init -q -b data && cp ../ncaa.json . && git add ncaa.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "NCAA.com scores"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data

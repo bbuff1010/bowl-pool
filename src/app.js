@@ -159,7 +159,7 @@ function feedBar() {
 }
 function dataCheck() {
   const fin = GAMES.filter(g => State.winners[g.id]), chk = fin.filter(g => State.recs[g.id].checked).length, open = undecided(), m = open.filter(g => Feed.matched[g.id]).length;
-  $('#check').innerHTML = `<p>${ENTRIES.length} entries and ${ENTRIES.length * 47} picks imported from PoolHost on December 30, 2026. ${fin.length} results final, ${chk} confirmed by both ESPN and NCAA.com.</p><p id="match">${Feed.espnOk ? `${m} of ${open.length} remaining games matched to a live ESPN game.` : 'Waiting for the live feed to match remaining games.'} NCAA.com cross-check: ${Feed.ncaaOk && !Feed.ncaaErr ? 'connected' : 'not connected right now'}.</p>${open.length && Feed.lastFull ? open.filter(g => !Feed.matched[g.id]).map(g => `<p>Not matched yet: ${esc(title(g))}</p>`).join('') : ''}${Feed.problems.map(p => `<p>${esc(p)}</p>`).join('')}`;
+  $('#check').innerHTML = `<p>${ENTRIES.length} entries and ${ENTRIES.length * 47} picks imported from PoolHost on December 30, 2026. ${fin.length} results final, ${chk} confirmed by both ESPN and NCAA.com.</p><p id="match">${Feed.espnOk ? `${m} of ${open.length} remaining games matched to a live ESPN game.` : 'Waiting for the live feed to match remaining games.'} NCAA.com cross-check: ${Feed.ncaaOk && !Feed.ncaaErr ? 'last updated ' + F.stamp.format(Feed.ncaaOk) + ' ET' : 'not connected right now'}.</p>${open.length && Feed.lastFull ? open.filter(g => !Feed.matched[g.id]).map(g => `<p>Not matched yet: ${esc(title(g))}</p>`).join('') : ''}${Feed.problems.map(p => `<p>${esc(p)}</p>`).join('')}`;
 }
 let lastHtml = '', lastView = '';
 function render(force) {
