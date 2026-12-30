@@ -4,7 +4,7 @@
 const SPREAD_SD = 15.5; // typical gap between a college football spread and the final margin
 const SAVED_ODDS = { // Dec 30, 2026. Used only when the live odds feed cannot be reached.
   t: Date.parse('2026-12-30T12:20:00-05:00'),
-  lines: {g27: ['AUBU', 14], g28: ['UKEN', 1.5], g29: ['UFLA', 2.5], g30: ['UCLA', 8.5], g31: ['OLEM', 3.5], g32: ['MIZZ', 3], g33: ['UOK', 2.5], g34: ['MEMU', 10.5], g35: ['NDST', 10], g36: ['LSU', 6.5], q1: ['UTEX', 3.5], q2: ['UGA', 17.5], q3: ['NODA', 10], q4: ['UMIA', 1.5]},
+  lines: {g27: ['AUBU', 14], g28: ['UKEN', 1.5], g29: ['UFLA', 2.5], g30: ['UCLA', 8.5], g31: ['OLEM', 3.5], g32: ['MIZZ', 3], g33: ['UOK', 2.5], g34: ['MEMU', 10.5], g35: ['NDST', 10], g36: ['LSU', 6.5], q1: ['UTEX', 3.5], q2: ['UGA', 17.5], q3: ['NODA', 10], q4: ['UU', 1.5]},
   title: {UGA: -105, NODA: 330, UMIA: 920, UTEX: 940, WFU: 1850, UU: 2200, UIA: 2200, BYU: 4500},
   reach: {UGA: -230, NODA: -102, UMIA: 260, UTEX: 405, UU: 520, UIA: 530, WFU: 690, BYU: 1225},
 };
