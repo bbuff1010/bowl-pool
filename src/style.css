@@ -168,3 +168,4 @@ nav,.strip{--card:#0c1a36;--ink:#f1f6ff;--mute:#a3b7dc;--line:#1c3058;--gold:#ff
 .mark{width:46px;height:46px;border-radius:11px;box-shadow:0 0 0 1px #ffffff1f,0 0 16px #ffb52a33}
 @media(max-width:759px){.seg.grow button{flex:1 1 auto;padding:0 6px}}
 .np{white-space:nowrap;flex:none}.tb .np{font-size:11px;letter-spacing:-.1px;line-height:16px}.tk{flex-basis:142px}.tk.live{flex-basis:156px}
+.mark{width:60px;height:60px;border-radius:13px;box-shadow:0 0 0 1px #ffffff26}header.top .wrap{padding-top:calc(7px + env(safe-area-inset-top));padding-bottom:7px}

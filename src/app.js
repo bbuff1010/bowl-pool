@@ -1,6 +1,6 @@
 const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const State = {recs: {}, winners: {}, titleTotal: null, alerts: []};
-const UI = Object.assign({view: 'overview', me: '', theme: '', wide: false, basis: 'confirmed', mxFilter: 'remaining', mxMode: 'cmp', mxSort: 'rank', scFilter: 'all', q: '', impact: '', guide: '', player: '', wi: {}, wiTotal: ''}, {me: (store.get('bp14.me') || ''), theme: (store.get('bp14.theme') || '')});
+const UI = Object.assign({view: 'overview', me: '', theme: '', wide: false, basis: 'confirmed', mxFilter: 'remaining', mxMode: 'cmp', mxSort: 'rank', scFilter: 'all', q: '', impact: '', guide: '', player: '', wi: {}, wiTotal: ''}, {me: (store.get('bp14.me') || ''), theme: (store.get('bp14.mode') || '')});
 let OUT = null, BOOK = null, OUTKEY = '', ROWS = [], PROJ = null, PREV = {};
 const VIEWS = [['overview', 'Home', 'M3 11 12 4l9 7v9H3z'], ['leaderboard', 'Standings', 'M4 20V10h4v10zM10 20V4h4v16zM16 20v-7h4v7z'], ['picks', 'Picks', 'M4 4h16v16H4zM4 9.5h16M4 15h16M9.5 4v16M15 4v16'], ['scores', 'Games', 'M3 5h18v14H3zM12 5v14M6.500 10v4M17.500 10v4'], ['impact', 'Root for', 'M3 17l6-6 4 4 8-9M15 6h6v6'], ['whatif', 'What if', 'M12 21V12M12 12 5 5M12 12l7-7M5 10V5h5M14 5h5v5']];
 const dark = () => document.documentElement.dataset.theme === 'dark';
@@ -215,7 +215,7 @@ document.addEventListener('click', ev => {
   else if (d.wi) { const [g, c] = d.wi.split(':'); if (UI.wi[g] === c) delete UI.wi[g]; else UI.wi[g] = c; render(); }
   else if ('fill' in d) { UI.wi = {}; const e = ENTRIES.find(x => x.name === UI.me) || ROWS[0].e;
     if (d.fill) { const w = {...State.winners}; for (const g of GAMES) if (!w[g.id]) { const [a, h] = teamsOf(g, w); let c = null; if (d.fill === 'odds') c = a && h ? (BOOK.chance(g, a, h) >= .5 ? a : h) : null; else if (d.fill === 'pool') c = a && h ? (who(g, a).length >= who(g, h).length ? a : h) : null; else if (d.fill === 'me') c = [a, h].includes(e.picks[g.id]) ? e.picks[g.id] : null; else c = PROJ.winners[g.id] || null; if (c) { UI.wi[g.id] = c; w[g.id] = c; } } } render(); }
-  else if (b.id === 'theme') { UI.theme = dark() ? 'light' : 'dark'; store.set('bp14.theme', UI.theme); setTheme(); render(true); }
+  else if (b.id === 'theme') { UI.theme = dark() ? 'light' : 'dark'; store.set('bp14.mode', UI.theme); setTheme(); render(true); }
 });
 document.addEventListener('change', ev => { const k = ev.target.dataset.sel; if (k) { UI[k] = ev.target.value; if (k === 'me') store.set('bp14.me', UI.me); if (k === 'player') return UI.player && go('player', UI.player); render(k !== 'mxSort'); } });
 document.addEventListener('input', ev => { if (ev.target.id === 'q') { UI.q = ev.target.value; filterRows(); } if (ev.target.id === 'wt') { UI.wiTotal = ev.target.value; render(); } });
