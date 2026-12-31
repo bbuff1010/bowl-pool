@@ -61,6 +61,22 @@ with sync_playwright() as pw:
     p.click('text=If live scores hold'); ok('projection uses live leader', 'Projected' in p.inner_text('#view'))
     top=p.evaluate("standings(PROJ.winners).filter(r=>r.name=='Brandino38')[0].pts"); ok('projected point goes to Louisville pickers', top==22)
     p.click('text=Confirmed'); p.screenshot(path='/tmp/s1.png')
+    col=lambda n:[x.strip() for x in p.locator(f'.lb tbody tr td:nth-child({n})').all_inner_texts()]
+    names=lambda:p.evaluate("[...document.querySelectorAll('.lb tbody tr')].map(x=>x.dataset.k)")
+    d0=names(); p.click('#th-name'); ok('Home sort covers all 26, not just 15 shown', names()==p.evaluate("ENTRIES.map(e=>e.name).sort((a,b)=>a.toLowerCase()<b.toLowerCase()?-1:1).slice(0,15)"))
+    p.click('#th-rank'); ok('Rank restores the standings', names()==d0)
+    p.evaluate("go('leaderboard')"); base=names(); ok('26 rows by default',len(base)==26)
+    V="const o=OUT,R=Object.fromEntries(ROWS.map(r=>[r.name,r]));"
+    for k,ex,d in [('pts','r.pts',-1),('max','r.max',-1),('win','o.alive[r.e.i]?o.win[r.e.i]:-1',-1),('top3','o.top3[r.e.i]',-1)]:
+        for step in (d,-d):
+            p.click('#th-'+k); good=p.evaluate("([ex,s])=>{const o=OUT,R=Object.fromEntries(ROWS.map(r=>[r.name,r])),f=new Function('r','o','return '+ex),n=[...document.querySelectorAll('.lb tbody tr')].map(x=>f(R[x.dataset.k],o));return n.length===26&&n.every((v,i)=>!i||(v-n[i-1])*s>=0)}",[ex,step])
+            ok(f'sort {k} {step}',good and p.get_attribute('th.on','aria-sort')==('ascending' if step>0 else 'descending'))
+    p.click('text=More')
+    for k,ex,d in [('behind','r.behind',1),('won','r.won',-1),('pct','r.pct',-1),('open','r.open',-1),('tb','r.e.tb',1)]:
+        p.click('#th-'+k); ok('sort '+k,p.evaluate("([ex,s])=>{const R=Object.fromEntries(ROWS.map(r=>[r.name,r])),f=new Function('r','return '+ex),n=[...document.querySelectorAll('.lb tbody tr')].map(x=>f(R[x.dataset.k]));return n.every((v,i)=>!i||(v-n[i-1])*s>=0)}",[ex,d]))
+    sl=p.evaluate("document.querySelector('.scrollx').scrollLeft"); ok('sideways scroll kept',sl>0)
+    p.click('text=Less'); ok('hidden-column sort clears on Less',names()==base)
+    p.click('#th-win'); p.wait_for_timeout(600); p.screenshot(path='/tmp/sort1.png'); p.click('#th-max'); p.wait_for_timeout(600); p.screenshot(path='/tmp/sort2.png'); p.click('#th-rank'); p.evaluate("go('overview')")
     calls.clear(); [ (p.clock.run_for(5000),p.wait_for_timeout(60)) for _ in range(13)]; ok(f'polls about every 30 s while live ({len(calls)} in 65 s)', len(calls)==2)
     # overtime final without any page reload
     G['g27'].update(s='final',as_=30,hs=31,d='Final/OT'); p.clock.run_for(31000); p.wait_for_timeout(400)

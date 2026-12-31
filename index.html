@@ -177,6 +177,7 @@ nav,.strip{--card:#0c1a36;--ink:#f1f6ff;--mute:#a3b7dc;--line:#1c3058;--gold:#ff
 @media(max-width:759px){.seg.grow button{flex:1 1 auto;padding:0 6px}}
 .np{white-space:nowrap;flex:none}.tb .np{font-size:11px;letter-spacing:-.1px;line-height:16px}.tk{flex-basis:142px}.tk.live{flex-basis:156px}
 .mark{width:60px;height:60px;border-radius:13px;box-shadow:0 0 0 1px #ffffff26}header.top .wrap{padding-top:calc(7px + env(safe-area-inset-top));padding-bottom:7px}
+.lb thead th,.lb.slim thead th{padding-top:0;padding-bottom:0}.lb .sh{all:unset;box-sizing:border-box;display:flex;align-items:flex-end;justify-content:flex-end;width:100%;min-height:44px;padding-bottom:7px;cursor:pointer;-webkit-tap-highlight-color:transparent}.lb .l .sh{justify-content:flex-start}.lb .sh span{position:relative}.lb .sh:focus-visible{outline:2px solid var(--post);outline-offset:-2px;border-radius:4px}.lb .sh:hover,.lb th.on .sh{color:var(--ink)}.lb th.on{box-shadow:inset 0 -2px 0 var(--post)}.ar{font-style:normal;font-size:9px;color:var(--post);margin:0 3px;vertical-align:1px}.lb:not(.one) th:not(.l):not(.two-l) .ar{position:absolute;right:0;bottom:100%;margin:0;line-height:12px}.lb .two-l .ar{margin:0 3px 0 0}
 </style></head><body>
 <header class="top"><div class="wrap"><img class="mark" src="/icon-192-v5.png" width="44" height="44" alt=""><div class="ttl"><h1>Family College Bowl Pool XIV</h1><div id="feed" role="status"></div></div><button id="theme"></button></div></header><nav aria-label="Sections"><div class="wrap"></div></nav>
 <main class="wrap"><div id="alerts"></div><div id="view"></div>
@@ -790,9 +791,15 @@ const fate = r => !undecided().length ? (r.rank === 1 ? '<span class="pill ok">C
 const basisSeg = () => PROJ.n ? `<div class="seg" role="group" aria-label="Standings basis">${[['confirmed', 'Confirmed'], ['projected', 'If live scores hold']].map(([k, l]) => `<button data-set="basis:${k}" aria-pressed="${UI.basis === k}">${l}</button>`).join('')}</div>` : '';
 const basisNote = () => UI.basis === 'projected' ? `Projected: treats ${s_(PROJ.n, 'live game')} as if the current leader wins.` : 'Confirmed: completed games only.';
 
+// column sorting: value per row, first-tap direction (1 = low to high); ties keep standings order
+const SORTS = {rank: [r => r.rank, 1], name: [r => r.name.toLowerCase(), 1], pts: [r => r.pts, -1], behind: [r => r.behind, 1, 1], won: [r => r.won, -1, 1], pct: [r => r.pct, -1, 1], open: [r => r.open, -1, 1], max: [r => r.max, -1], tb: [r => r.e.tb, 1, 1], win: [(r, o) => o.alive[r.e.i] ? o.win[r.e.i] : -1, -1], top3: [(r, o) => o.top3[r.e.i], -1]};
 function lbTable(rows, {wide = false, full = false, limit = 99, base = PREV, win = OUT} = {}) {
   const left = undecided().length, mw = Math.max(...win.win, .01), mt = Math.max(...win.top3, .01), heat = (v, m, k) => v > 0 ? ` style="--a:${(.04 + .3 * v / m).toFixed(2)}"` : '';
-  return `<table class="lb ${wide ? 'wide' : 'slim'}${full ? ' full' : ''}"><thead><tr><th class="l">Rank</th><th class="l n">Entry</th><th>Pts</th><th class="xl">Behind</th><th class="xl">W–L</th><th class="xl">Pct</th><th class="xl" title="Undecided games where this entry's pick can still win">Alive</th><th>Max</th><th class="xl" title="Guess at total points in the title game">Tiebreak</th>${left ? '<th class="two-l">Win<br>Chance</th><th class="two-l">Top 3<br>Chance</th>' : ''}</tr></thead><tbody>${rows.slice(0, limit).map(r => `<tr data-k="${esc(r.name)}" data-player="${esc(r.name)}" class="${r.rank <= 3 ? 'top' : ''}${isMe(r.name)}"><td class="l rkc"><span class="rk">${rankLabel(r)}</span>${move(r, base)}</td><td class="l n">${pb(r.name)}</td><td class="pt">${r.pts}</td><td class="xl">${r.behind || '–'}</td><td class="xl">${r.won}–${r.lost}</td><td class="xl">${(r.pct * 100).toFixed(1)}%</td><td class="xl">${r.open}</td><td class="mute">${r.max}</td><td class="xl">${r.e.tb}</td>${left ? `<td class="nw win"${heat(win.win[r.e.i], mw)}>${winPc(win, r.e.i)}</td><td class="nw t3"${heat(win.top3[r.e.i], mt)}>${topPc(win, r.e.i)}</td>` : ''}</tr>`).join('')}</tbody></table>`;
+  const slot = full ? 'sortFull' : 'sortHome'; let [sk, sd] = (UI[slot] || 'rank:1').split(':'); sd = +sd;
+  if (!left && (sk === 'win' || sk === 'top3')) { sk = 'rank'; sd = 1; }
+  const val = SORTS[sk][0]; if (sk !== 'rank' || sd < 0) rows = [...rows].sort((a, b) => { const x = val(a, win), y = val(b, win); return x < y ? -sd : x > y ? sd : 0; });
+  const th = (k, label, cls = '', tip = '') => { const on = k === sk, nx = on ? -sd : SORTS[k][1], ar = on ? `<i class="ar" aria-hidden="true">${sd > 0 ? '▲' : '▼'}</i>` : ''; return `<th class="${cls}${on ? ' on' : ''}"${tip ? ` title="${tip}"` : ''}${on ? ` aria-sort="${sd > 0 ? 'ascending' : 'descending'}"` : ''}><button class="sh" id="th-${k}" data-sort="${slot}:${k}:${nx}"><span>${/two/.test(cls) ? ar + label : label + ar}</span></button></th>`; };
+  return `<table class="lb ${left ? '' : 'one '}${wide ? 'wide' : 'slim'}${full ? ' full' : ''}"><thead><tr>${th('rank', 'Rank', 'l')}${th('name', 'Entry', 'l n')}${th('pts', 'Pts')}${th('behind', 'Behind', 'xl')}${th('won', 'W–L', 'xl')}${th('pct', 'Pct', 'xl')}${th('open', 'Alive', 'xl', "Undecided games where this entry's pick can still win")}${th('max', 'Max')}${th('tb', 'Tiebreak', 'xl', 'Guess at total points in the title game')}${left ? th('win', 'Win<br>Chance', 'two-l') + th('top3', 'Top 3<br>Chance', 'two-l') : ''}</tr></thead><tbody>${rows.slice(0, limit).map(r => `<tr data-k="${esc(r.name)}" data-player="${esc(r.name)}" class="${r.rank <= 3 ? 'top' : ''}${isMe(r.name)}"><td class="l rkc"><span class="rk">${rankLabel(r)}</span>${move(r, base)}</td><td class="l n">${pb(r.name)}</td><td class="pt">${r.pts}</td><td class="xl">${r.behind || '–'}</td><td class="xl">${r.won}–${r.lost}</td><td class="xl">${(r.pct * 100).toFixed(1)}%</td><td class="xl">${r.open}</td><td class="mute">${r.max}</td><td class="xl">${r.e.tb}</td>${left ? `<td class="nw win"${heat(win.win[r.e.i], mw)}>${winPc(win, r.e.i)}</td><td class="nw t3"${heat(win.top3[r.e.i], mt)}>${topPc(win, r.e.i)}</td>` : ''}</tr>`).join('')}</tbody></table>`;
 }
 function gameCard(g) {
   const r = State.recs[g.id], [a, h] = tms(g), w = State.winners[g.id], live = r.status === 'live', fin = !!w || r.status === 'review', L = !w && BOOK.line[g.id];
@@ -832,7 +839,7 @@ const rootLine = r => { const x = roots(r.e)[0]; return x && x.best ? `<button c
 
 V.leaderboard = () => `${PROJ.n ? `<div class="ctrl">${basisSeg()}</div>` : ''}<div class="ctrl"><h2>Standings</h2><input id="q" class="grow" type="search" placeholder="Find an entry" aria-label="Find an entry" value="${esc(UI.q)}"><button class="btn alt only-m" data-set="wide:${UI.wide ? '' : '1'}">${UI.wide ? 'Less' : 'More'}</button></div>
 <div class="card flush"><div class="scrollx">${lbTable(curRows(), {wide: !!UI.wide, full: true})}</div></div>
-<p class="note">${UI.basis === 'projected' ? basisNote() : `Completed games only. Arrows show movement since the games on ${F.day.format(State.moveDay)}.`} Tap a row for that entry’s picks.</p>
+<p class="note">${UI.basis === 'projected' ? basisNote() : `Completed games only. Arrows show movement since the games on ${F.day.format(State.moveDay)}.`} Tap a column title to sort, or tap it again to reverse. Tap a row for that entry’s picks.</p>
 <div class="card"><h3>How to read this</h3><p class="sm"><b>Win chance</b> and <b>Top 3 chance</b> weigh all ${OUT.total.toLocaleString('en-US')} ways the remaining games can go. Each game uses its current betting spread, live games use in-game odds, and playoff games without a matchup yet use odds to win the title and reach the final. Ties on points are settled by tiebreaker guesses. <b>Out</b> means that entry can no longer finish first.</p><p class="sm"><b>Max</b> is the most points an entry can still finish with. <b>Alive</b> counts undecided games where the picked team can still win.</p><p class="sm" style="margin:0">${oddsNote()} Ties share a rank until the title game, then the closest guess at its total points wins.</p></div>`;
 
 V.picks = () => {
@@ -925,7 +932,8 @@ function render(force) {
   const moved = lastView === UI.view; lastView = UI.view;
   const pos = Object.fromEntries([...host.querySelectorAll('[data-k]')].filter(x => x.closest('.lb')).map(x => [x.dataset.k, x.getBoundingClientRect().top]));
   const mx = $('#mx'), sc = mx && [mx.scrollLeft, mx.scrollTop], act = document.activeElement && document.activeElement.id, sel = act && document.activeElement.selectionStart;
-  host.innerHTML = html;
+  const sx = moved && $('#view .scrollx') ? $('#view .scrollx').scrollLeft : 0;
+  host.innerHTML = html; if (sx && $('#view .scrollx')) $('#view .scrollx').scrollLeft = sx;
   if (sc && $('#mx') && !force) { $('#mx').scrollLeft = sc[0]; $('#mx').scrollTop = sc[1]; }
   if (act && document.getElementById(act)) { const x = document.getElementById(act); x.focus({preventScroll: true}); try { x.setSelectionRange(sel, sel); } catch {} }
   filterRows();
@@ -949,7 +957,8 @@ document.addEventListener('click', ev => {
   else if (d.go) go(d.go); else if (d.player) { if ($('#dlg').open) $('#dlg').close(); go('player', d.player); }
   else if (d.game) openGame(d.game);
   else if (d.claim) { UI.me = d.claim; store.set('bp14.me', UI.me); render(true); }
-  else if (d.set) { const [k, v] = d.set.split(':'); UI[k] = v; const y = scrollY; render(true); scrollTo(0, y); }
+  else if (d.sort) { const [slot, k, dir] = d.sort.split(':'), y = scrollY; UI[slot] = k + ':' + dir; render(true); scrollTo(0, y); }
+  else if (d.set) { const [k, v] = d.set.split(':'); UI[k] = v; if (k === 'wide' && !v && (SORTS[(UI.sortFull || 'rank').split(':')[0]] || [])[2]) UI.sortFull = ''; const y = scrollY; render(true); scrollTo(0, y); }
   else if (d.wi) { const [g, c] = d.wi.split(':'); if (UI.wi[g] === c) delete UI.wi[g]; else UI.wi[g] = c; render(); }
   else if ('fill' in d) { UI.wi = {}; const e = ENTRIES.find(x => x.name === UI.me) || ROWS[0].e;
     if (d.fill) { const w = {...State.winners}; for (const g of GAMES) if (!w[g.id]) { const [a, h] = teamsOf(g, w); let c = null; if (d.fill === 'odds') c = a && h ? (BOOK.chance(g, a, h) >= .5 ? a : h) : null; else if (d.fill === 'pool') c = a && h ? (who(g, a).length >= who(g, h).length ? a : h) : null; else if (d.fill === 'me') c = [a, h].includes(e.picks[g.id]) ? e.picks[g.id] : null; else c = PROJ.winners[g.id] || null; if (c) { UI.wi[g.id] = c; w[g.id] = c; } } } render(); }
